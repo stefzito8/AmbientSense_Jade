@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ambientsense"
+version = "0.1.0"
+description = "Multisensor indoor event detection on Raspberry Pi 3 (Embedded Systems MSc project)"
+requires-python = ">=3.9"
+dependencies = [
+    "PyYAML>=6.0",
+    "paho-mqtt>=1.6",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+# Installa con: pip install -e ".[rpi]"      (solo su Raspberry)
+rpi = [
+    "RPi.GPIO>=0.7.1",
+    "smbus2>=0.4.1",
+    "luma.oled>=3.13",
+    "adafruit-circuitpython-dht>=3.7",
+    "adafruit-circuitpython-veml7700>=1.1",
+]
+# Installa con: pip install -e ".[dev]"      (PC sviluppo / RPi)
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.5",
+    "black>=24.0",
+    "mypy>=1.10",
+]
+# Installa con: pip install -e ".[ui]"       (solo PC, modulo 7.6)
+ui = [
+    "flask>=3.0",
+]
+
+[tool.setuptools]
+package-dir = { "" = "." }
+
+[tool.setuptools.packages.find]
+include = ["src*", "mocks*"]
+# ui/ e config/ non sono pacchetti: restano fuori dal packaging
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --cov=src --cov-report=term-missing"
+python_files = ["test_*.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.black]
+line-length = 100
+target-version = ["py39"]
+
+[tool.mypy]
+python_version = "3.9"
+ignore_missing_imports = true
+warn_unused_ignores = true

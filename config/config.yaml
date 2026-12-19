@@ -1,0 +1,111 @@
+# AmbientSense configuration (R7)
+# All runtime parameters live here. Nothing else in the codebase should
+# hardcode thresholds, pins, addresses, or labels.
+
+system:
+  name: "AmbientSense"
+  rpi_id: "rpi-01"          # ID usato nel BOM checking tool
+
+# ------------------------------------------------------------------
+# 7.1 Input — sensor acquisition parameters
+# ------------------------------------------------------------------
+sensors:
+  pir:
+    enabled: true
+    pin: 17                 # BCM
+    window_s: 5.0
+
+  ultrasonic:
+    enabled: true
+    trig_pin: 23
+    echo_pin: 24
+    max_distance_m: 4.0
+    timeout_s: 0.03
+    window_s: 3.0
+
+  dht22:
+    enabled: true
+    pin: 4
+    read_interval_s: 2.0
+
+  mpu6050:
+    enabled: true
+    bus: 1
+    address: 0x68
+    sample_rate_hz: 100
+    window_s: 0.5
+
+  veml7700:
+    enabled: true
+    bus: 1
+    address: 0x10
+    sample_rate_hz: 2
+    window_s: 2.0
+
+  microphone:
+    enabled: true
+    sample_rate_hz: 16000
+    window_ms: 100
+
+# ------------------------------------------------------------------
+# 7.2 Detection — per-event thresholds and windows
+# ------------------------------------------------------------------
+# Placeholder thresholds: tune them during calibration.
+# Events chosen (EXAMPLE — change with the actual 3 chosen events):
+#   A1 = Person approaching  (ultrasonic + PIR)
+#   B1 = Knock on table       (microphone + accelerometer)
+#   C4 = Light on with person (PIR + light)
+events:
+  a1_approach:
+    enabled: true
+    ultrasonic_decrease_min_m: 0.3
+    window_s: 3.0
+    pir_confirm: true
+
+  b1_knock:
+    enabled: true
+    accel_peak_threshold_g: 0.4
+    mic_rms_threshold: 0.05
+    coincidence_window_ms: 100
+
+  c4_light_on:
+    enabled: true
+    lux_delta_threshold: 50.0
+    pir_confirm: true
+    coincidence_window_s: 5.0
+
+# ------------------------------------------------------------------
+# 7.3 Logging — R4
+# ------------------------------------------------------------------
+logging:
+  file: "logs/events.jsonl"
+  format: "jsonl"           # jsonl | sqlite
+  rotation_mb: 10
+
+# ------------------------------------------------------------------
+# 7.4 Communication — R5 (MQTT or HTTP/REST)
+# ------------------------------------------------------------------
+communication:
+  protocol: "mqtt"          # mqtt | http
+  mqtt:
+    host: "192.168.1.100"
+    port: 1883
+    topic_events: "ambientsense/events"
+    topic_health: "ambientsense/health"
+    client_id: "rpi-01"
+  http:
+    base_url: "http://192.168.1.100:8080"
+    endpoint_events: "/api/events"
+    endpoint_health: "/api/health"
+  retry_interval_s: 5.0
+  health_publish_interval_s: 10.0
+
+# ------------------------------------------------------------------
+# 7.5 Notification — R6 (OLED labels, ≤20 chars each)
+# ------------------------------------------------------------------
+notification:
+  display_duration_s: 3.0
+  labels:
+    a1_approach: "Approach"
+    b1_knock: "Knock on table"
+    c4_light_on: "Light on"
