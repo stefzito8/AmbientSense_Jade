@@ -1,22 +1,13 @@
+"""Pytest bootstrap. Only resets mock state between tests: the HAL does
+the try/except fallback at import time, so no sys.modules patching is
+needed anymore.
 """
-Pytest bootstrap — installs the mocks before any `src` import, so
-`import RPi.GPIO` and `import smbus2` inside drivers resolve to the
-mock backends on PC.
-"""
-import os
-
-# Force mock mode for the entire test suite unless already overridden.
-os.environ.setdefault("AMBIENTSENSE_MOCK", "1")
-
-from mocks import install, reset as reset_mocks  # noqa: E402
-
-install()
-
-import pytest  # noqa: E402
+import pytest
+from mocks import reset as _reset_mocks
 
 
 @pytest.fixture(autouse=True)
-def _reset_mocks():
-    reset_mocks()
+def _reset_mock_state():
+    _reset_mocks()
     yield
-    reset_mocks()
+    _reset_mocks()

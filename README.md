@@ -10,11 +10,11 @@ monitoring interface on a PC, which only displays.
 
 ## 1. Team
 
-| Name | Student ID |
-|------|------------|
-| *\<to be filled\>* | *\<to be filled\>* |
-| *\<to be filled\>* | *\<to be filled\>* |
-| *\<to be filled\>* | *\<to be filled\>* |
+| Name                  | Student ID |
+|-----------------------|------------|
+| *Stefano Nicolò Zito* | *\<to be filled\>* |
+| *Dawoood Ahmed*       | *\<to be filled\>* |
+| *Vilde Erdal Kørner*  | *\<to be filled\>* |
 
 Raspberry Pi ID (for the BOM checking tool): *\<to be filled\>*
 
@@ -22,11 +22,11 @@ Raspberry Pi ID (for the BOM checking tool): *\<to be filled\>*
 
 ## 2. Chosen events
 
-| ID | Event | Sensors | Live / Video |
-|----|-------|---------|--------------|
-| A1 | Person approaching the station | Ultrasonic + PIR | *\<live or video\>* |
-| B1 | Single knock on the table | Microphone + Accelerometer | *\<live or video\>* |
-| C4 | Light switched on with a person present | PIR + Light sensor | *\<live or video\>* |
+| ID | Event                                    | Sensors                    | Live / Video        |
+|----|------------------------------------------|----------------------------|---------------------|
+| B5 | Typing on a keyboard placed on the table | Microphone + Accelerometer | *\<live or video\>* |
+| B1 | Single knock on the table                | Microphone + Accelerometer | *\<live or video\>* |
+| C4 | Light switched on with a person present  | PIR + Light sensor         | *\<live or video\>* |
 
 > Update this table once the group confirms the 3 events. If any event is not
 > from the catalog (Section 5 of the brief), it must be approved by email by both
