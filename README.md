@@ -16,17 +16,17 @@ monitoring interface on a PC, which only displays.
 | *Dawoood Ahmed*       | *\<to be filled\>* |
 | *Vilde Erdal Kørner*  | *\<to be filled\>* |
 
-Raspberry Pi ID (for the BOM checking tool): *\<to be filled\>*
+Raspberry Pi ID : *12*
 
 ---
 
 ## 2. Chosen events
 
-| ID | Event                                    | Sensors                    | Live / Video        |
-|----|------------------------------------------|----------------------------|---------------------|
-| B5 | Typing on a keyboard placed on the table | Microphone + Accelerometer | *\<live or video\>* |
-| B1 | Single knock on the table                | Microphone + Accelerometer | *\<live or video\>* |
-| C4 | Light switched on with a person present  | PIR + Light sensor         | *\<live or video\>* |
+| ID | Event | Sensors | Status |
+|----|-------|---------|--------|
+| B5 | Typing on a keyboard placed on the table | Microphone + Accelerometer | Implemented (PC mock mode) |
+| *\<TBD\>* | *\<to be chosen\>* | *\<to be chosen\>* | *\<not started\>* |
+| *\<TBD\>* | *\<to be chosen\>* | *\<to be chosen\>* | *\<not started\>* |
 
 > Update this table once the group confirms the 3 events. If any event is not
 > from the catalog (Section 5 of the brief), it must be approved by email by both
@@ -54,88 +54,95 @@ Raspberry Pi ID (for the BOM checking tool): *\<to be filled\>*
 
 ```
 AmbientSense_Jade/
-├── .gitignore # rules that keep the repo clean
-├── pyproject.toml # deps + tooling (pytest, ruff, black, mypy)
-├── conftest.py # pytest bootstrap: installs mocks before src imports
+├── .gitignore
+├── pyproject.toml
+├── conftest.py # project conftest.py (pytest fixture for mocks)
 ├── README.md # this file
 │
 ├── config/
-│ ├── config.example.yaml # template — always valid, copied from config.yaml
-│ └── config.yaml # active configuration used in the demo (R7)
+│ ├── config.example.yaml # template for config.yaml
+│ └── config.yaml # actual config used at runtime
 │
-├── mocks/ # PC-only backends (never installed on the Pi)
-│ ├── init.py # install()/uninstall()/reset() for sys.modules patching
-│ ├── GPIO.py # drop-in for RPi.GPIO
-│ └── smbus2.py # minimal register-store SMBus mock
+├── mocks/
+│ ├── init.py
+│ ├── GPIO.py # drop-in replacement for RPi.GPIO
+│ ├── smbus2.py # drop-in replacement for smbus2
+│ ├── audio.py # drop-in replacement for sounddevice
 │
 ├── src/
-│ ├── init.py
-│ ├── main.py # entry point: composes modules 7.1 → 7.5
-│ │
+│ ├── main.py # orchestrates the systems
 │ ├── hal/
-│ │ └── init.py # gpio(), smbus(), open_smbus(), is_mock()
-│ │
+│ │ ├── init.py # platform check: real vs mock
+│ │ ├── audio_real.py # I2S backend (sounddevice)
+│ │ └── ...
 │ ├── config/
-│ │ ├── init.py # re-export load_config
-│ │ └── loader.py # YAML → typed dataclasses (R7)
-│ │
-│ ├── input/ # 7.1 — sensor drivers (real hardware)
-│ ├── detection/ # 7.2 — features, windows, fusion, event detectors
-│ ├── event_logging/ # 7.3 — JSON Lines / SQLite logger
-│ ├── communication/ # 7.4 — MQTT / HTTP sender + health
-│ └── notification/ # 7.5 — OLED display abstraction
+│ │ ├── init.py
+│ │ └── loader.py # automatic parser config.yaml → Config dataclass
+│ ├── input/
+│ │ ├── mpu6050.py # MPU6050 driver
+│ │ ├── microphone.py # I2S microphone driver
+│ │ └── b5_sensors.py # manages B5 Sensor Group
+│ ├── detection/
+│ │ ├── b5_typing.py # B5 event detector: takes data from b5_sensors.py, extracts features, classifies events
+│ ├── event_logging/
+│ ├── communication/
+│ └── notification/
 │
 ├── tests/
-│ ├── conftest.py # per-suite fixtures
-│ ├── fakes/ # Fake<Sensor> classes for detector tests
-│ └── test_*.py
+│ ├── conftest.py
+│ ├── test_mpu6050.py
+│ ├── test_b5_sensors.py
+│ └── test_b5_typing.py
 │
-├── ui/ # 7.6 — PC dashboard (Flask / Streamlit)
+├── ui/ # not started
 ├── docs/
-│ ├── layout.md # room diagram + sensor orientation
-│ └── architecture.md # notes on module interactions
-└── logs/ # runtime output (git-ignored)
+│ └── layout.md # room diagram (to be filled)
 ```
+---
+
+
 ---
 
 ## 5. What each file does
 
 ### Root
-- **`.gitignore`** — keeps `.venv/`, `.idea/`, `__pycache__/`, `logs/` and other local artifacts out of Git. The rule `.idea/` is essential: never commit PyCharm's local config.
-- **`pyproject.toml`** — single source of truth for dependencies and tooling. Optional extras: `[dev]` (pytest/ruff/black/mypy), `[rpi]` (hardware drivers, install only on the Pi), `[ui]` (Flask for the PC dashboard).
-- **`conftest.py`** — runs before pytest imports anything from `src`. It sets `AMBIENTSENSE_MOCK=1` and patches `sys.modules` so that `import RPi.GPIO` and `import smbus2` resolve to the mocks. **Do not delete.**
+- **`.gitignore`** — keeps `.venv/`, `.idea/`, `__pycache__/`, `logs/` out of Git.
+- **`pyproject.toml`** — dependencies + tooling. Extras: `[dev]`, `[rpi]`, `[ui]`.
+- **`conftest.py`** — pytest bootstrap; resets mock state between tests. The HAL does the
+  real-vs-mock selection at import time (see `src/hal/__init__.py`).
 - **`README.md`** — this file.
 
 ### `config/`
-- **`config.yaml`** — the actual configuration used at runtime. Every threshold, pin, address, label, network endpoint lives here. Changing a value must not require touching code (R7).
-- **`config.example.yaml`** — identical template kept alongside; useful as documentation and as a safe file to reference in the README. Copy it whenever you need a fresh config.
+- **`config.yaml`** — active configuration. All thresholds, pins, addresses, labels,
+  network endpoints. Changing a value must not require touching code (R7).
+- **`config.example.yaml`** — template.
 
-### `mocks/` (PC only — never installed on the Pi)
-- **`__init__.py`** — `install()` patches `sys.modules` so `RPi.GPIO` and `smbus2` point to the mocks; `uninstall()` reverts; `reset()` clears state between tests.
-- **`GPIO.py`** — drop-in replacement for `RPi.GPIO` (constants, `setup`, `input`, `output`, `PWM`, `cleanup`).
-- **`smbus2.py`** — minimal `SMBus` mock backed by a `(addr, register) → byte` dict. **No device simulators** on purpose: mocking the transport is enough to run drivers on PC; mocking device behaviour would be fragile and would diverge from the real chip.
+### `mocks/` (PC only)
+- **`GPIO.py`** — drop-in for `RPi.GPIO`.
+- **`smbus2.py`** — minimal `SMBus` mock (register store only; no device simulators).
+- **`audio.py`** — mock audio interface (`set_rms`, `read_chunk`).
 
 ### `src/`
-- **`main.py`** — entry point. Reads the config, builds the sensors, wires logger/communication/notification, starts the loop. Contains no logic of its own.
-- **`hal/__init__.py`** — hardware abstraction. Every driver goes through `hal.gpio()` / `hal.smbus()` / `hal.open_smbus()`. This is the **only** place where "mock vs. real" is decided, controlled by the `AMBIENTSENSE_MOCK` environment variable.
-- **`config/loader.py`** — YAML parser that produces typed dataclasses (`Config`, `SystemCfg`, `SensorEntry`, `EventEntry`, `LoggingCfg`, `CommunicationCfg`, `NotificationCfg`). Raises `ConfigError` with a clear message on missing keys. **Never** open YAML directly from other modules.
-- **`input/`** — one module per sensor (`pir.py`, `ultrasonic.py`, `dht22.py`, `mpu6050.py`, `veml7700.py`, `microphone.py`). Each exposes `read() -> Sample` with a shared `time.monotonic()` timestamp (R2 — synchronization).
-- **`detection/`** — sliding windows, feature extraction, fusion, and one file per event under `events/`. Adding a new event means adding one file here and one entry in `config.yaml`.
-- **`event_logging/`** — appends recognized events (timestamp, type, confidence, sensors, features) to `logs/events.jsonl` (R4).
-- **`communication/`** — sends JSON over MQTT or HTTP with retry on failure; caches unsent events in the local log until the network is back (R5).
-- **`notification/`** — `Display` ABC + `OLEDDisplay` (real SSD1306) + `MockDisplay` (records strings, used in tests). Labels are read from `config.yaml` (R6).
+- **`main.py`** — entry point. Orchestrates the B5 vertical slice; no domain logic except
+  exception handling. In mock mode it can load a scenario via `AMBIENTSENSE_SCENARIO`.
+- **`hal/__init__.py`** — **the only place** where real vs mock is decided: platform
+  check (Raspberry Pi → real; PC → mock). Domain never sees this.
+- **`config/loader.py`** — YAML → typed dataclasses. Raises `ConfigError` with a clear
+  message on missing keys.
+- **`input/mpu6050.py`** — driver: reads 14 bytes via `smbus2`, converts to `(ax, ay, az)`
+  in g and `(gx, gy, gz)` in deg/s.
+- **`input/microphone.py`** — driver: reads PCM via `hal.audio()`, returns RMS (0..1).
+- **`input/b5_sensors.py`** — `B5SensorGroup` (analogous to `ParkingGarage`): manages the
+  two sensors used by B5; exposes `collect_window(duration_s) → (accel, mic)` and
+  `cleanup()`. Knows nothing about mocks.
+- **`detection/b5_typing.py`** — `B5TypingDetector`: pure rule on `(accel, mic)` samples;
+  returns `Event | None`. No hardware, no mocks.
 
 ### `tests/`
-- **`conftest.py`** — per-suite fixtures (mock reset, config fixture, fake sensors).
-- **`fakes/`** — `Fake<Sensor>` classes exposing the same `read() -> Sample` interface as real drivers. **Detector tests must use these, not `smbus2`.** Only one small integration test per driver touches the `smbus2` mock to verify register parsing.
-- **`test_*.py`** — unit and integration tests.
-
-### `ui/`
-- Dashboard on the PC (module 7.6). **Display only** — the brief forbids any signal processing on the PC. Runs as a separate program, no `__init__.py`, no import from `src/`.
-
-### `docs/`
-- **`layout.md`** — room diagram, station position, sensor orientation, empty-room ultrasonic reference distance. Required by the brief: the events that can be recognized depend on it.
-- **`architecture.md`** — free-form notes on module interactions and design decisions.
+- **`test_mpu6050.py`** — driver test with `@patch.object(smbus2, "SMBus")`.
+- **`test_b5_sensors.py`** — group test with `@patch.object(MPU6050, "read_acceleration")`
+  and `@patch.object(Microphone, "read_rms")`.
+- **`test_b5_typing.py`** — detector test with pure data (tuples of g, floats of RMS).
 
 ---
 
@@ -143,19 +150,40 @@ AmbientSense_Jade/
 
 - Python **3.9+**
 - pip (venv recommended)
-- On the Raspberry Pi 3: `RPi.GPIO`, `smbus2`, `luma.oled`, `adafruit-circuitpython-dht`, `adafruit-circuitpython-veml7700` (installed via the `[rpi]` extra)
+- On PC: nothing else — mocks are bundled.
+- On Raspberry Pi 3: `[rpi]` extra + system packages (see Section 8).
 
 ---
 
 ## 7. Setup — PC (development, no hardware)
 
-The goal is that **anyone can clone the repo and run everything on a PC without the Raspberry**.
-
 ### 7.1 Clone and create a virtual environment
 
-```powershell
+```
+in powershell:
 # Windows PowerShell
 git clone <repo-url> AmbientSense_Jade
 cd AmbientSense_Jade
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+```
+
+### 7.2 Install
+```
+bash:
+pip install -e ".[dev]"
+```
+Do not install [rpi] on PC. If pip list shows RPi.GPIO, smbus2,
+sounddevice, luma.oled or adafruit-* in your PC venv, uninstall them:
+```
+in powershell:
+pip uninstall sounddevice smbus2 RPi.GPIO -y
+```
+## 8. GIT workflow 
+i guess you already know how to use git, but here are some good rules to follow, just in case:
+- Never commit .idea/, .venv/, __pycache__/, logs/. They are in .gitignore.
+- from noe on: One feature = one branch. Do not work on Main directlu.
+- in src/input/ you only make a sensor file if needed and make one file per event, in src/detection/ only one file per event.
+- test before every push.
+- Import rule: code in src/ accesses hardware only through src.hal. No direct
+    import RPi.GPIO or import smbus2 anywhere else in src/.
