@@ -44,7 +44,7 @@ sensors:
 
   microphone:
     enabled: true
-    sample_rate_hz: 16000
+    sample_rate_hz: 48000
     window_ms: 100
 
 # ------------------------------------------------------------------
